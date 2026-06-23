@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STI2D Generator — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            'fade-in':   'fadeIn 0.3s ease-out both',
+            'slide-in':  'slideIn 0.4s ease-out both',
+            'spin-slow':  'spin 2s linear infinite',
+            'ping-slow':  'ping 2s cubic-bezier(0,0,0.2,1) infinite',
+          },
+          keyframes: {
+            fadeIn:  { from: { opacity: '0' },                         to: { opacity: '1' } },
+            slideIn: { from: { opacity: '0', transform: 'translateY(-8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 99px; }
+    .email-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .email-card:hover { transform: translateY(-1px); }
+    .body-text { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col">
+
+<!-- ── Top nav ──────────────────────────────────────────────────── -->
+<header class="border-b border-white/5 bg-gray-900/60 backdrop-blur sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center">
+        <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+        </svg>
+      </div>
+      <span class="font-bold text-sm text-white">STI2D Generator</span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <!-- Status badge -->
+      <div id="statusBadge" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-slow inline-block"></span>
+        <span>Listening</span>
+      </div>
+      <!-- Message counter -->
+      <div id="msgCounter" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium">
+        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1z"/></svg>
+        <span id="counterText">0 messages</span>
+      </div>
+      <a href="/logout" class="text-xs text-gray-500 hover:text-gray-300 transition px-3 py-1.5 rounded-lg hover:bg-white/5">
+        Log out
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ── Main layout ──────────────────────────────────────────────── -->
+<div class="max-w-7xl mx-auto px-6 py-8 flex gap-6 flex-1 w-full">
+
+  <!-- Left panel (controls) -->
+  <aside class="w-72 shrink-0 flex flex-col gap-4">
+
+    <!-- Generate card -->
+    <div class="bg-gray-900 border border-white/5 rounded-2xl p-5 flex flex-col gap-4">
+      <div>
+        <h2 class="font-semibold text-sm text-white">Temporary Inbox</h2>
+        <p class="text-xs text-gray-500 mt-0.5">Generate a disposable email address</p>
+      </div>
+
+      <button
+        id="generateBtn"
+        onclick="generateEmail()"
+        class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-semibold text-sm shadow transition-all hover:shadow-indigo-500/20 hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+        </svg>
+        Generate Mail
+      </button>
+
+      <!-- Email display -->
+      <div id="emailBox" class="{% if not email %}hidden{% endif %}">
+        <label class="text-xs text-gray-500 font-medium uppercase tracking-wider">Your Address</label>
+        <div class="mt-1.5 flex items-center gap-2 bg-gray-800/80 border border-white/10 rounded-xl px-3 py-2.5">
+          <span id="emailText" class="flex-1 text-sm text-indigo-300 font-mono truncate">{{ email or '' }}</span>
+          <button
+            id="copyBtn"
+            onclick="copyEmail()"
+            title="Copy to clipboard"
+            class="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition"
+          >
+            <svg id="copyIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/>
+            </svg>
+          </button>
+        </div>
+        <!-- Copy toast -->
+        <div id="copyToast" class="hidden mt-1.5 text-xs text-emerald-400 flex items-center gap-1">
+          <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd"/></svg>
+          Copied to clipboard!
+        </div>
+      </div>
+
+      <!-- Stop button -->
+      <button
+        id="stopBtn"
+        onclick="stopInbox()"
+        class="{% if not email %}hidden{% endif %} w-full py-2 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 text-sm font-medium transition flex items-center justify-center gap-2"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z"/>
+        </svg>
+        Stop & Delete
+      </button>
+    </div>
+
+    <!-- Info card -->
+    <div class="bg-gray-900 border border-white/5 rounded-2xl p-5 flex flex-col gap-3">
+      <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">How it works</h3>
+      <ol class="flex flex-col gap-2.5">
+        <li class="flex gap-2.5 text-xs text-gray-400">
+          <span class="shrink-0 w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-[10px]">1</span>
+          Click <strong class="text-gray-300">Generate Mail</strong> to create a disposable inbox
+        </li>
+        <li class="flex gap-2.5 text-xs text-gray-400">
+          <span class="shrink-0 w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-[10px]">2</span>
+          Copy the address and use it anywhere
+        </li>
+        <li class="flex gap-2.5 text-xs text-gray-400">
+          <span class="shrink-0 w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-[10px]">3</span>
+          Emails appear here automatically every 5 seconds
+        </li>
+        <li class="flex gap-2.5 text-xs text-gray-400">
+          <span class="shrink-0 w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-[10px]">4</span>
+          Click <strong class="text-gray-300">Stop &amp; Delete</strong> when done
+        </li>
+      </ol>
+    </div>
+
+    <!-- Poll indicator -->
+    <div id="pollInfo" class="{% if not email %}hidden{% endif %} text-center text-xs text-gray-600 flex items-center justify-center gap-1.5">
+      <svg id="pollSpinner" class="w-3 h-3 text-indigo-500 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+      </svg>
+      <span id="pollLabel">Checking every 5s</span>
+    </div>
+  </aside>
+
+  <!-- Right panel (inbox) -->
+  <main class="flex-1 min-w-0 flex flex-col gap-4">
+
+    <!-- Error banner -->
+    <div id="errorBanner" class="hidden items-center gap-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl px-4 py-3 text-sm">
+      <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>
+      <span id="errorText"></span>
+    </div>
+
+    <!-- Empty state (no inbox) -->
+    <div id="emptyState" class="{% if email %}hidden{% endif %} flex-1 flex flex-col items-center justify-center gap-4 py-24 text-center">
+      <div class="w-20 h-20 rounded-2xl bg-gray-900 border border-white/5 flex items-center justify-center">
+        <svg class="w-9 h-9 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+        </svg>
+      </div>
+      <div>
+        <p class="text-gray-400 font-medium">No inbox yet</p>
+        <p class="text-sm text-gray-600 mt-1">Click <strong class="text-gray-400">Generate Mail</strong> to create your temporary address</p>
+      </div>
+    </div>
+
+    <!-- Waiting state (inbox active, no messages) -->
+    <div id="waitingState" class="hidden flex-1 flex flex-col items-center justify-center gap-4 py-24 text-center">
+      <div class="relative">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+          <svg class="w-7 h-7 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+          </svg>
+        </div>
+        <span class="absolute -top-1 -right-1 flex h-3 w-3">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-60"></span>
+          <span class="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
+        </span>
+      </div>
+      <div>
+        <p class="text-gray-300 font-medium">Inbox active — waiting for mail</p>
+        <p class="text-sm text-gray-600 mt-1">Send an email to your address and it will appear here</p>
+      </div>
+    </div>
+
+    <!-- Messages list -->
+    <div id="messageList" class="flex flex-col gap-3"></div>
+
+  </main>
+</div>
+
+<script>
+  const POLL_INTERVAL = 5000;
+  let pollTimer = null;
+  let knownIds   = new Set();
+  let isActive   = {{ 'true' if active else 'false' }};
+
+  // ── Init ───────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    if (isActive) startPolling();
+  });
+
+  // ── Generate email ─────────────────────────────────────────────
+  async function generateEmail() {
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Generating…`;
+
+    try {
+      const res  = await fetch('/api/generate', { method: 'POST' });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      document.getElementById('emailText').textContent = data.email;
+      showEl('emailBox');
+      showEl('stopBtn');
+      showEl('pollInfo');
+      hideEl('emptyState');
+      hideEl('errorBanner');
+      knownIds.clear();
+      document.getElementById('messageList').innerHTML = '';
+      isActive = true;
+      startPolling();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> Generate Mail`;
+    }
+  }
+
+  // ── Copy email ─────────────────────────────────────────────────
+  async function copyEmail() {
+    const addr = document.getElementById('emailText').textContent;
+    try {
+      await navigator.clipboard.writeText(addr);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = addr; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    const toast = document.getElementById('copyToast');
+    toast.classList.remove('hidden');
+    toast.classList.add('flex');
+    setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('flex'); }, 2500);
+  }
+
+  // ── Stop inbox ─────────────────────────────────────────────────
+  async function stopInbox() {
+    stopPolling();
+    isActive = false;
+    await fetch('/api/stop', { method: 'POST' });
+    hideEl('emailBox');
+    hideEl('stopBtn');
+    hideEl('pollInfo');
+    hideEl('statusBadge');
+    hideEl('msgCounter');
+    hideEl('waitingState');
+    showEl('emptyState');
+    document.getElementById('messageList').innerHTML = '';
+    knownIds.clear();
+  }
+
+  // ── Polling ────────────────────────────────────────────────────
+  function startPolling() {
+    updateStatusUI(true);
+    poll();
+    pollTimer = setInterval(poll, POLL_INTERVAL);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    updateStatusUI(false);
+  }
+
+  async function poll() {
+    const spinner = document.getElementById('pollSpinner');
+    spinner.classList.remove('hidden');
+    document.getElementById('pollLabel').textContent = 'Checking…';
+
+    try {
+      const res  = await fetch('/api/messages');
+      const data = await res.json();
+      if (data.error && !data.messages) { showError(data.error); return; }
+
+      const msgs = data.messages || [];
+      hideEl('errorBanner');
+
+      if (msgs.length === 0 && knownIds.size === 0) {
+        showEl('waitingState');
+        hideEl('emptyState');
+      }
+
+      let newCount = 0;
+      msgs.forEach(msg => {
+        if (!knownIds.has(msg.id)) {
+          knownIds.add(msg.id);
+          prependMessage(msg);
+          newCount++;
+        }
+      });
+
+      if (knownIds.size > 0) hideEl('waitingState');
+      updateCounter(knownIds.size);
+    } catch (e) {
+      showError('Connection error — retrying…');
+    } finally {
+      spinner.classList.add('hidden');
+      document.getElementById('pollLabel').textContent = 'Checking every 5s';
+    }
+  }
+
+  // ── Render a message card ──────────────────────────────────────
+  function prependMessage(msg) {
+    const list = document.getElementById('messageList');
+    const date = msg.date ? new Date(msg.date).toLocaleString() : '—';
+    const initials = (msg.from || '?').slice(0, 2).toUpperCase();
+
+    const card = document.createElement('div');
+    card.className = 'email-card bg-gray-900 border border-white/5 rounded-2xl overflow-hidden animate-slide-in';
+    card.dataset.id = msg.id;
+
+    const bodyHtml = msg.text
+      ? `<pre class="body-text text-xs text-gray-300 bg-gray-800/60 rounded-xl p-4 mt-3 max-h-64 overflow-y-auto">${escHtml(msg.text.slice(0, 3000))}${msg.text.length > 3000 ? '\n\n[… truncated]' : ''}</pre>`
+      : `<p class="text-xs text-gray-500 italic mt-3">[HTML-only message — no plain text body]</p>`;
+
+    card.innerHTML = `
+      <button
+        onclick="toggleCard(this)"
+        class="w-full text-left flex items-center gap-4 px-5 py-4 hover:bg-white/[0.02] transition"
+      >
+        <div class="shrink-0 w-9 h-9 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-xs font-bold">
+          ${initials}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-white truncate">${escHtml(msg.subject)}</p>
+            <span class="shrink-0 text-xs text-gray-500">${date}</span>
+          </div>
+          <p class="text-xs text-gray-500 truncate mt-0.5">From: ${escHtml(msg.from)}</p>
+        </div>
+        <svg class="chevron shrink-0 w-4 h-4 text-gray-600 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+        </svg>
+      </button>
+      <div class="body-panel hidden px-5 pb-5">
+        <div class="flex gap-6 text-xs text-gray-500 border-t border-white/5 pt-3">
+          <span><strong class="text-gray-400">From:</strong> ${escHtml(msg.from)}</span>
+          <span><strong class="text-gray-400">Date:</strong> ${date}</span>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+    list.prepend(card);
+  }
+
+  function toggleCard(btn) {
+    const panel   = btn.nextElementSibling;
+    const chevron = btn.querySelector('.chevron');
+    const open    = !panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', open);
+    chevron.style.transform = open ? '' : 'rotate(180deg)';
+  }
+
+  // ── UI helpers ─────────────────────────────────────────────────
+  function showEl(id)  { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+  function hideEl(id)  { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+  function updateStatusUI(active) {
+    const badge = document.getElementById('statusBadge');
+    if (active) { badge.classList.remove('hidden'); badge.classList.add('flex'); }
+    else { badge.classList.add('hidden'); badge.classList.remove('flex'); }
+  }
+
+  function updateCounter(count) {
+    const el = document.getElementById('msgCounter');
+    document.getElementById('counterText').textContent = `${count} message${count !== 1 ? 's' : ''}`;
+    if (count > 0) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    else { el.classList.add('hidden'); el.classList.remove('flex'); }
+  }
+
+  function showError(msg) {
+    const banner = document.getElementById('errorBanner');
+    document.getElementById('errorText').textContent = msg;
+    banner.classList.remove('hidden');
+    banner.classList.add('flex');
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+
+</body>
+</html>
